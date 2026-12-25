@@ -3,13 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Health Check | SMART Patient App</title>
+  <title>Health Check | MamaSure HL7 Edition</title>
+  <link rel="stylesheet" href="./css/mamasure.css">
 </head>
 <body>
-  <main>
-    <h1>Health Check</h1>
-    <p>OK. Static hosting is working and I am awesome.</p>
-    <p><a href="./">Back to the app</a></p>
-  </main>
+<header class="topbar"><div class="topbar-inner"><a class="brand" href="./index.html"><span class="brand-mark">M</span><span>MamaSure<small>HL7 Edition</small></span></a></div></header>
+<main class="shell receiver-shell"><section class="reconcile-panel">
+  <h1 id="health-title">Health check</h1>
+  <p id="health-status">OK. The static application is reachable.</p>
+  <p id="health-note" class="small">This page does not verify connectivity to the SMART authorization server or the FHIR server.</p>
+  <a id="health-back" class="button primary" href="./index.html">Back to MamaSure</a>
+</section></main>
+<script>
+try{if(sessionStorage.getItem("mamasure-language")==="fr"){
+ document.documentElement.lang="fr";document.title="Vérification technique | MamaSure";
+ document.getElementById("health-title").textContent="Vérification technique";
+ document.getElementById("health-status").textContent="L’application statique est accessible.";
+ document.getElementById("health-note").textContent="Cette page ne vérifie pas la connexion au serveur d’autorisation SMART ou au serveur FHIR.";
+ document.getElementById("health-back").textContent="Retour à MamaSure";
+}}catch{}
+</script>
 </body>
 </html>

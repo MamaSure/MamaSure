@@ -3,321 +3,174 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
-  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    #qr { display: none; margin-top: 0.75rem; }
-  </style>
+  <title>MamaSure | Maternal Health Record</title>
+  <link rel="stylesheet" href="./css/mamasure.css">
+  <script type="module" src="./js/app.mjs"></script>
 </head>
 <body>
-  <main>
-    <h1>My summary</h1>
-
-    <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" id="brand-home" href="./index.html" aria-label="MamaSure home"><span class="brand-mark" aria-hidden="true">M</span><span>MamaSure<small data-i18n="brandEdition">HL7 Edition</small></span></a>
+      <button id="language" class="language" type="button" aria-label="Afficher en français">FR</button>
+    </div>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    <p class="demo-banner" data-i18n="banner">Demonstration only · Use fictional patient data. Not for clinical care.</p>
+    <section id="signed-out" class="welcome">
+      <div class="intro">
+        <h1 data-i18n="welcomeTitle">Your maternal health record, wherever care takes you.</h1>
+        <p class="lead" data-i18n="welcomeText">View your health information, see where it comes from and share what you need with ease.</p>
+        <div class="actions">
+          <button class="button primary" id="open-demo" type="button" data-i18n="sample">Explore a sample record</button>
+          <a class="button secondary" href="./launch.html" data-i18n="signIn">Connect an external health record</a>
+        </div>
+        <p class="small" data-i18n="sampleNote">Connect to a test record from another system, or explore the sample without signing in.</p>
+        <p id="auth-status" role="status" class="small"></p>
+      </div>
+      <aside class="welcome-panel">
+        <h2 data-i18n="recordPreview">Your health information</h2>
+        <ul class="check-list">
+          <li><strong data-i18n="homeRecord">Review your record</strong><span data-i18n="homeRecordDetail">See conditions, prescriptions, allergies and dated results.</span></li>
+          <li><strong data-i18n="homeReview">Compare sources</strong><span data-i18n="homeReviewDetail">Keep originals and add your own dated clarification.</span></li>
+          <li><strong data-i18n="homeShare">Share what matters</strong><span data-i18n="homeShareDetail">Review your IPS or selected information before creating a link and QR code.</span></li>
+        </ul>
+      </aside>
     </section>
-
+    <p id="error" class="error-message" role="alert" hidden></p>
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
-
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
-
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+      <div class="record-header">
+        <div><h1 data-i18n="recordTitle" id="record-heading" tabindex="-1">My health record</h1><p id="source-badge" class="source-badge"></p></div>
+        <button id="sign-out" class="button secondary" type="button" data-i18n="exit">Exit record</button>
+      </div>
+      <div class="identity-panel" aria-label="Patient context" id="patient-context">
+        <div>
+          <p class="identity-label" data-i18n="identityLabel">Patient identity</p>
+          <h2 id="identity"></h2>
+          <dl id="demographics" class="demographics"></dl>
+        </div>
+        <div class="maternal-panel">
+          <p class="identity-label" data-i18n="maternal">Maternal context</p>
+          <p id="maternal-context"></p>
+          <p class="small" data-i18n="maternalLimit">Maternal status is not inferred automatically from age or gender.</p>
+        </div>
+      </div>
+      <div class="workspace">
+      <aside class="workspace-nav">
+        <div id="workspace-tabs" class="workspace-tabs" role="tablist" aria-label="Health record workspace">
+          <button type="button" id="tab-record" role="tab" aria-controls="view-record" aria-selected="true" tabindex="0" data-view="record"><span data-i18n="tabRecord">Record</span><small data-i18n="tabRecordHint">Clinical information</small></button>
+          <button type="button" id="tab-sources" role="tab" aria-controls="view-sources" aria-selected="false" tabindex="-1" data-view="sources"><span data-i18n="tabSources">Sources &amp; review</span><small id="sources-nav-info"></small></button>
+          <button type="button" id="tab-sharing" role="tab" aria-controls="view-sharing" aria-selected="false" tabindex="-1" data-view="sharing"><span data-i18n="tabSharing">Share &amp; history</span><small id="sharing-nav-info"></small></button>
+        </div>
+        <p class="workspace-note" data-i18n="sessionNote">Your clarifications and link history are kept for this session only.</p>
+      </aside>
+      <div class="workspace-content">
+      <section id="view-record" role="tabpanel" aria-labelledby="tab-record" tabindex="0">
+      <div class="record-toolbar">
+        <h2 data-i18n="available">Available information</h2>
+        <p id="record-status" role="status"></p>
+      </div>
+      <p class="small category-instruction" id="category-instruction" data-i18n="categoryPrompt">Choose a category to see its details.</p>
+      <button type="button" id="category-back" class="button secondary" data-i18n="backOverview" hidden>Back to overview</button>
+      <nav aria-label="Record sections" class="record-tiles" id="section-links"></nav>
+      <div class="record-grid" id="record-sections"></div>
+      <p class="small source-note" data-i18n="sourceNote">Original descriptions are shown as supplied by the source. A missing result is not evidence that a condition is absent.</p>
       </section>
-
-      <p><a href="./" id="sign-out">Sign out</a></p>
+      <section id="view-sources" class="reconcile-panel" role="tabpanel" aria-labelledby="tab-sources" tabindex="0" hidden>
+        <h2 id="import-title" data-i18n="secondTitle">Add a second source</h2>
+        <p class="lead" data-i18n="secondIntro">Download a fictional FHIR collection linked to this demo patient, then import it for comparison. No data is sent.</p>
+        <div class="source-card"><div><strong data-i18n="sourceOne">Source 1</strong><p id="primary-source-name" class="small"></p></div><span id="source-one-items" class="source-badge"></span></div>
+        <div class="actions">
+          <button id="download-source" class="button secondary" type="button" data-i18n="downloadSource">Download fictional FHIR file</button>
+          <label class="button primary import-control"><span data-i18n="importSource">Import fictional FHIR file</span>
+            <input id="import-source" type="file" accept=".json,application/json"></label>
+        </div>
+        <p id="import-status" role="status" class="small"></p>
+        <div id="second-source" hidden>
+          <h3 data-i18n="secondSource">Source 2 · Imported fictional file</h3>
+          <p id="source-import-date" class="small"></p>
+          <div id="second-items" class="record-grid"></div>
+          <div class="review-panel">
+            <h3 data-i18n="reviewTitle">Clarify a discrepancy</h3>
+            <p class="small" data-i18n="reviewNote">Choose related entries manually. A clarification does not change the original source or confirm a diagnosis.</p>
+            <form id="review-form">
+              <div class="review-fields">
+                <label><span data-i18n="secondChoice">Source 2 (item to review)</span><select id="review-second" required></select></label>
+                <label><span data-i18n="firstChoice">Source 1 (optional comparison)</span><select id="review-first"></select></label>
+              </div>
+              <div id="comparison" class="comparison" hidden>
+                <div><strong data-i18n="sourceOne">Source 1</strong><p id="comparison-first"></p></div>
+                <div><strong data-i18n="sourceTwo">Source 2</strong><p id="comparison-second"></p></div>
+              </div>
+              <div class="review-fields">
+                <label><span data-i18n="answerLabel">Your clarification</span><select id="review-answer" required></select></label>
+                <label><span data-i18n="noteLabel">Optional note (fictional only)</span><input id="review-note" type="text" maxlength="500"></label>
+              </div>
+              <button class="button primary" id="save-review" type="submit" data-i18n="saveReview">Save clarification</button>
+              <p id="review-status" role="status" class="small"></p>
+            </form>
+            <h4 data-i18n="historyTitle">Clarification history (this session)</h4>
+            <p class="small" data-i18n="historyNote">Original entries remain unchanged. A request for professional review is recorded locally, not sent.</p>
+            <ol id="review-history" class="history-list"></ol>
+          </div>
+        </div>
+      </section>
+      <section id="view-sharing" class="share-panel share-builder" role="tabpanel" aria-labelledby="tab-sharing" tabindex="0" hidden>
+        <h2 id="sharing-title" data-i18n="sharing">Health record sharing</h2>
+        <p data-i18n="sharingStatus">Prepare a fictional FHIR document and review its content before sharing.</p>
+        <div class="review-fields document-language"><label><span data-i18n="documentLanguage">Document language</span><select id="document-lang"><option value="en">English</option><option value="fr">Français</option></select></label></div>
+        <div class="share-options">
+          <div class="share-option"><h3 data-i18n="ipsTitle">International Patient Summary</h3><p data-i18n="ipsDetail">A structured summary of the available record, with its sources and clarifications.</p><button id="share-ips" class="button primary" type="button" data-i18n="shareIps">Share my International Patient Summary</button></div>
+          <div class="share-option"><h3 data-i18n="targetTitle">Selected information</h3><p data-i18n="targetDetail">Choose individual clinical items for a specific recipient.</p><button id="share-target" class="button secondary" type="button" data-i18n="share">Share health information</button></div>
+        </div>
+        <div id="share-selection" hidden>
+          <p data-i18n="targetNote">Open a category and choose the items you want to share. Patient identity is included; unselected clinical items are excluded.</p>
+          <div id="share-items" class="share-items"></div>
+          <p id="selection-count" role="status" class="small"></p>
+          <label class="share-check"><input type="checkbox" id="share-reviews"> <span data-i18n="includeReviews">Include the latest eligible patient clarifications</span></label>
+          <button id="prepare-target" class="button primary" type="button" data-i18n="previewAction">Prepare preview</button>
+        </div>
+        <p id="share-status" role="status" class="small"></p>
+        <div id="document-preview" hidden>
+          <h3 id="preview-title" tabindex="-1"></h3>
+          <div id="preview-summary"></div>
+          <p class="small" id="preview-instruction" data-i18n="previewReviewHint">Open each section to review its contents. Approximate values are marked ≈; exact source values remain available.</p>
+          <button type="button" id="jump-to-link" class="button secondary" data-i18n="jumpToLink">Go to link settings</button>
+          <div id="preview-sections"></div>
+          <div class="actions">
+            <button id="download-pdf" class="button primary" type="button" data-i18n="downloadPdf">Download PDF</button>
+            <button id="download-document" class="button secondary" type="button" data-i18n="downloadDocument">Download FHIR JSON</button>
+            <button id="cancel-preview" class="button secondary" type="button" data-i18n="cancelPreview">Close preview</button>
+          </div>
+          <p id="pdf-status" role="status" class="small"></p>
+          <details class="technical-details" id="preview-technical"><summary data-i18n="technicalJson">Technical details (FHIR JSON)</summary><pre id="preview-json"></pre></details>
+          <div id="shl-controls" class="shl-controls">
+            <h3 id="shl-heading" tabindex="-1" data-i18n="shlTitle">Create a SMART Health Link and QR code</h3>
+            <label class="share-check" id="shl-local-option"><input type="radio" name="shl-mode" value="local" id="shl-local" checked><span data-i18n="localMode">Protected local demonstration (run node server.mjs)</span></label>
+            <label class="share-check"><input type="radio" name="shl-mode" value="course" id="shl-course"><span data-i18n="courseMode">Course public demo server (no verified access controls)</span></label>
+            <p class="small" id="local-mode-hint" data-i18n="localHint">This local link works on this computer only. Use the course demo mode for a phone test.</p>
+            <div id="local-controls" class="review-fields">
+              <label><span data-i18n="expiry">Expires in</span><select id="shl-ttl"><option value="900">15 min</option><option value="3600" selected>1 h</option><option value="86400">24 h</option></select></label>
+              <label><span data-i18n="passcode">Passcode (at least 6 characters)</span><input id="shl-passcode" type="password" minlength="6" maxlength="64" autocomplete="off"></label>
+            </div>
+            <p id="course-warning" class="demo-banner" hidden data-i18n="courseWarning">Public server: passcode, enforced expiration and revocation have not been verified. Anyone with the link may access the fictional document.</p>
+            <label class="share-check"><input id="shl-consent" type="checkbox"><span data-i18n="consentShare">I have reviewed this exact document and confirm that all data are fictional.</span></label>
+            <button id="create-shl" class="button primary" type="button" data-i18n="createShl">Create link and QR code</button>
+            <p id="shl-status" role="status" class="small"></p>
+            <div id="shl-result" hidden>
+              <div class="qr-layout"><canvas id="shl-qr" role="img" aria-label="SMART Health Link QR code"></canvas>
+              <div class="qr-details"><label><span data-i18n="linkLabel">Sensitive viewer link (contains the key)</span><input id="shl-link" readonly></label>
+              <div class="actions"><button id="copy-shl" class="button secondary" type="button" data-i18n="copyLink">Copy viewer link</button><a class="button secondary" id="open-shl" target="_blank" rel="noopener noreferrer" data-i18n="openReceiver">Open recipient view</a></div>
+              <p id="copy-status" role="status" class="small"></p><p id="shl-result-detail" class="small"></p><p id="qr-error" class="small" role="status"></p></div></div>
+            </div>
+          </div>
+        </div>
+        <div id="shl-history" hidden><h3 data-i18n="linkHistory">Links created in this session</h3><p class="small" data-i18n="historyWarning">Revoke protected links before leaving if needed. Revocation stops future retrieval, not copies already received. Local links are lost when the server stops; management access is lost when this session closes.</p><ul id="link-history-list" class="history-list"></ul></div>
+      </section>
+      </div>
+      </div>
     </section>
-
-    <p id="error" class="error" hidden></p>
   </main>
-  <script>
-    var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-    var summary = null;
-
-    FHIR.oauth2.ready()
-      .then(loadSummary)
-      .then(showSummary)
-      .catch(function (error) {
-        if (cameBackFromAuth) showError(error);
-      });
-
-    document.getElementById("sign-out").addEventListener("click", function (event) {
-      event.preventDefault();
-      sessionStorage.clear();
-      location.href = "./";
-    });
-
-    document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
-      });
-    });
-
-    // The sandbox does not implement Patient/$summary. These reads are the
-    // sections of an International Patient Summary, scoped to the signed-in patient.
-    function loadSummary(client) {
-      var id = client.patient.id;
-      return Promise.all([
-        client.patient.read(),
-        search(client, "Condition", id),
-        search(client, "AllergyIntolerance", id),
-        search(client, "MedicationRequest", id),
-        search(client, "Immunization", id),
-        search(client, "Observation", id)
-      ]).then(function (rows) {
-        summary = {
-          patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          results: rows[5]
-        };
-        return summary;
-      });
-    }
-
-    function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
-    }
-
-    function showSummary(data) {
-      document.getElementById("signed-out").hidden = true;
-      document.getElementById("record").hidden = false;
-      var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
-    }
-
-    function fillList(id, items, label) {
-      var list = document.getElementById(id);
-      list.textContent = "";
-      if (!items.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "None recorded";
-        list.appendChild(empty);
-        return;
-      }
-      items.forEach(function (item) {
-        var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
-        list.appendChild(li);
-      });
-    }
-
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
-    // then put that short manifest URL in the link. Spec:
-    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
-    async function createHealthLink(data) {
-      var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
-      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = ipsBundle(data);
-      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
-      var key = base64url(keyBytes);
-      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
-        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
-        .encrypt(keyBytes);
-
-      status.textContent = "Hosting the encrypted file…";
-      var created = await fetch("https://api.vaxx.link/api/shl", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}"
-      });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
-      var shl = await created.json();
-      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
-        method: "POST",
-        headers: {
-          "content-type": "application/fhir+json",
-          authorization: "Bearer " + shl.managementToken
-        },
-        body: token
-      });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
-
-      var payload = {
-        url: "https://api.vaxx.link/api/shl/" + shl.id,
-        key: key,
-        label: "International Patient Summary"
-      };
-      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
-      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
-
-      var box = document.getElementById("share-link");
-      box.hidden = false;
-      box.value = viewer;
-      await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
-    }
-
-    function drawQr(text) {
-      var holder = document.getElementById("qr");
-      holder.style.display = "block";
-      holder.textContent = "";
-      new QRCode(holder, {
-        text: text,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.L
-      });
-    }
-
-    function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
-
-      var composition = {
-        resourceType: "Composition",
-        status: "final",
-        type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
-        date: new Date().toISOString(),
-        title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
-      };
-      entries.unshift(entry(composition));
-
-      return {
-        resourceType: "Bundle",
-        type: "document",
-        timestamp: new Date().toISOString(),
-        entry: entries
-      };
-    }
-
-    function entry(resource) {
-      if (!resource.id) resource.id = crypto.randomUUID();
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
-    }
-
-    function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
-      if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
-      }
-      return section;
-    }
-
-    function loinc(code, display) {
-      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
-    }
-
-    function codeText(codeable) {
-      if (!codeable) return "";
-      if (codeable.text) return codeable.text;
-      var coding = (codeable.coding || [])[0];
-      return (coding && (coding.display || coding.code)) || "";
-    }
-
-    function medicationName(resource) {
-      return codeText(resource.medicationCodeableConcept)
-        || (resource.medicationReference && resource.medicationReference.display)
-        || "Medication";
-    }
-
-    function resultLine(resource) {
-      var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
-      }
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
-    }
-
-    function formatName(patient) {
-      var names = Array.isArray(patient.name) ? patient.name : [];
-      var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
-      if (name.text) return name.text;
-      var given = Array.isArray(name.given) ? name.given.join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
-    }
-
-    function formatAge(birthDate) {
-      if (!birthDate) return "age not recorded";
-      var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
-      var today = new Date();
-      var age = today.getFullYear() - year;
-      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
-    }
-
-    function base64url(value) {
-      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-      var binary = "";
-      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
-      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    }
-
-    function showError(error) {
-      var node = document.getElementById("error");
-      node.hidden = false;
-      node.textContent = (error && error.message) || String(error);
-    }
-  </script>
+  <footer class="footer"><span>MamaSure · HL7 Edition</span><span data-i18n="footer">SMART on FHIR R4 demonstration</span><a href="./health.html" class="quiet-link" data-i18n="healthCheck">Technical information</a></footer>
 </body>
 </html>

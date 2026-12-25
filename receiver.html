@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>MamaSure · Local document receiver</title><link rel="stylesheet" href="./css/mamasure.css"><script type="module" src="./js/receiver.mjs"></script></head>
+<body><header class="topbar"><div class="topbar-inner"><a class="brand" href="./index.html"><span class="brand-mark">M</span><span>MamaSure<small data-r="brand">HL7 Edition · Local receiver</small></span></a><button type="button" id="receiver-lang" class="language" aria-label="Afficher en français">FR</button></div></header>
+<main class="shell receiver-shell"><p class="demo-banner" data-r="warning">Fictional data only. Local receiver; not for clinical care.</p>
+<section class="reconcile-panel"><h1 data-r="title">Receive a health document</h1><p data-r="intro">Paste the local SMART Health Link, enter the recipient and passcode, then retrieve and decrypt the document.</p>
+<form id="receiver-form"><div class="review-fields">
+<label><span data-r="link">SMART Health Link</span><input id="receiver-link" type="text" required autocomplete="off" spellcheck="false"></label>
+<label><span data-r="recipient">Fictional recipient</span><input id="recipient" type="text" value="Demo clinician" required maxlength="120"></label>
+<label><span data-r="passcode">Passcode</span><input id="receiver-passcode" type="password" autocomplete="off" maxlength="64"></label></div>
+<button class="button primary" id="receive" type="submit" data-r="receive">Retrieve and decrypt</button></form><p id="receiver-status" role="status" class="small"></p></section>
+<section class="reconcile-panel" id="received" hidden><h2 id="received-title"></h2><p id="document-language-note" class="small" hidden></p><div id="received-sections"></div><details class="technical-details" id="received-technical"><summary data-r="json">Technical details (FHIR JSON)</summary><pre id="received-json"></pre></details><div class="actions"><button id="received-pdf" type="button" class="button primary" data-r="downloadPdf">Download PDF</button><button id="received-download" type="button" class="button secondary" data-r="download">Download FHIR JSON</button></div><p id="received-pdf-status" role="status" class="small"></p></section></main></body></html>

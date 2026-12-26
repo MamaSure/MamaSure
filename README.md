@@ -62,7 +62,11 @@ For the hosted course demo, access controls are unverified. A separate loopback-
 
 ## Acknowledgments and standards
 
-Developed for HL7 Break the Code using the training starter supplied by William (Billy) Laolagi, with AI-assisted design and development. The starter history is retained. Third-party notices remain in [js/vendor/qr/LICENSE.txt](js/vendor/qr/LICENSE.txt) and [js/vendor/pdf/LICENSES.txt](js/vendor/pdf/LICENSES.txt). This training submission does not assign a blanket license to the project or to third-party starter material.
+MamaSure was conceptualized and developed by Doreen Vigan-Medji as part of a broader maternal health initiative.
+
+The HL7 Edition was developed during the HL7 Break the Code program, building upon the starter code provided by William Laolagi, with AI-assisted design and development.
+
+The starter history and third-party notices are retained ([QR library](js/vendor/qr/LICENSE.txt), [PDF library](js/vendor/pdf/LICENSES.txt)). This training submission does not assign a blanket license to the project or third-party starter material.
 
 - [FHIR R4](https://hl7.org/fhir/R4/)
 - [SMART App Launch](https://hl7.org/fhir/smart-app-launch/)

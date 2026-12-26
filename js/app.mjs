@@ -4,6 +4,7 @@ import { RECORD_GROUPS, recordGroups, recordedPregnancy, shareGroups, matchesSha
 import { makeSecondBundle, importSecondBundle, listReviewable, reviewOptions, createReview } from "./reconcile.mjs";
 import { buildDocument, listShareItems, verifyDocument } from "./document.mjs";
 import { createSharedLink, revokeSharedLink, COURSE_API, COURSE_VIEWER } from "./shl.mjs";
+import { HOSTED_SHL_ORIGIN } from "./hosting.mjs";
 import { drawQR } from "./qr.mjs";
 import { makeDocumentPdf, downloadPdfBytes, printDocumentFallback, documentFilename } from "./pdf-export.mjs";
 
@@ -71,10 +72,15 @@ let activeView="record", activeCategory=null;
 const answerText = a => t(a === "unknown" ? "unknownAnswer" : a);
 
 const $ = id => document.getElementById(id);
-const t = key => strings[lang][key] ?? key;
-// GitHub Pages is static: the protected SHL server exists only on loopback.
-const localSharingAvailable = ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
-if(!localSharingAvailable){
+const isLocalSite = ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
+const hostedOrigin=HOSTED_SHL_ORIGIN;
+const protectedSharingAvailable=isLocalSite||Boolean(hostedOrigin);
+const hostedCopy={
+ en:{localMode:"Protected sharing (MamaSure demo server)",localHint:"The recipient can open this protected link on another device. Share the passcode separately.",localReady:"Protected link. Enter the passcode separately in the recipient view.",shlError:"Link creation failed. The MamaSure demonstration server may be unavailable. Try again.",historyWarning:"Revoke protected links before leaving if needed. Revocation stops future retrieval, not copies already received. Links expire or are lost when the server restarts; management access is lost when the session closes."},
+ fr:{localMode:"Partage protégé (serveur de démonstration MamaSure)",localHint:"Le destinataire peut ouvrir ce lien protégé sur un autre appareil. Transmettez le code d’accès séparément.",localReady:"Lien protégé. Saisissez le code d’accès sur la page du destinataire.",shlError:"Échec de création. Le serveur de démonstration MamaSure pourrait être indisponible. Réessayez.",historyWarning:"Révoquez les liens protégés avant de quitter si nécessaire. La révocation bloque les récupérations futures, pas les copies déjà reçues. Les liens expirent ou disparaissent au redémarrage du serveur ; les droits de gestion disparaissent à la fermeture de la session."}
+};
+const t = key => (!isLocalSite&&hostedOrigin?hostedCopy[lang][key]:undefined)??strings[lang][key]??key;
+if(!protectedSharingAvailable){
   $("shl-local").checked=false;
   $("shl-course").checked=true;
   $("shl-local-option").hidden=true;
@@ -316,7 +322,7 @@ function renderSHL(){
  const local=$("shl-local").checked;
  $("local-controls").hidden=!local;$("local-mode-hint").hidden=!local;$("course-warning").hidden=local;
  $("create-shl").disabled=shlBusy||!preparedDocument||!$("shl-consent").checked;
- $("shl-local").disabled=shlBusy||!localSharingAvailable;$("shl-course").disabled=shlBusy;
+ $("shl-local").disabled=shlBusy||!protectedSharingAvailable;$("shl-course").disabled=shlBusy;
  const copyFeedback=["linkCopied","copyManual"].includes(shlMessage);
  $("shl-status").textContent=shlBusy?t("shlWorking"):shlMessage&&!copyFeedback?t(shlMessage):"";
  $("copy-status").textContent=copyFeedback?t(shlMessage):"";
@@ -324,7 +330,7 @@ function renderSHL(){
  $("shl-result").hidden=!result;
  if(result){
   $("shl-link").value=result.viewerUrl;$("open-shl").href=result.viewerUrl;
-  $("shl-result-detail").textContent=t(result.mode==="local"?"localReady":"courseReady")+(result.expires?" · "+new Date(result.expires*1000).toLocaleString(lang==="fr"?"fr-CA":"en-CA"):"");
+  $("shl-result-detail").textContent=t(result.mode!=="course"?"localReady":"courseReady")+(result.expires?" · "+new Date(result.expires*1000).toLocaleString(lang==="fr"?"fr-CA":"en-CA"):"");
   $("qr-error").textContent="";
   try{drawQR($("shl-qr"),result.viewerUrl);$("shl-qr").hidden=false;}catch{$("shl-qr").hidden=true;$("qr-error").textContent=t("qrUnavailable");}
  }else{$("shl-link").value="";$("open-shl").removeAttribute("href");$("shl-qr").width=0;}
@@ -334,8 +340,8 @@ function renderSHL(){
    const li=el("li");
    li.append(el("strong",row.label+" · "+formatDisplayDate(row.createdAt,lang)));
    const expired=row.expires&&row.expires*1000<=Date.now();
-   li.append(el("p",row.revoked?t("revoked"):expired?t("expired"):row.mode==="local"?t("activeLink")+" "+formatDisplayDate(new Date(row.expires*1000).toISOString(),lang):t("courseHistory"),"small"));
-   if(row.mode==="local"&&!row.revoked&&!expired){
+   li.append(el("p",row.revoked?t("revoked"):expired?t("expired"):row.mode!=="course"?t("activeLink")+" "+formatDisplayDate(new Date(row.expires*1000).toISOString(),lang):t("courseHistory"),"small"));
+   if(row.mode!=="course"&&!row.revoked&&!expired){
     const btn=el("button",t("revoke"),"button secondary");btn.type="button";
     btn.addEventListener("click",async()=>{btn.disabled=true;try{await revokeSharedLink(row);row.revoked=true;shlMessage="revocationDone";}catch{shlMessage="revokeFailed";}renderSHL();});li.append(btn);
    }
@@ -346,7 +352,7 @@ $("shl-consent").addEventListener("change",renderSHL);
 for(const id of ["shl-local","shl-course"])$(id).addEventListener("change",()=>{$("shl-consent").checked=false;shlResult=null;shlMessage="";renderSHL();});
 $("create-shl").addEventListener("click",async()=>{
  if(!preparedDocument||!$("shl-consent").checked||shlBusy)return;
- const local=$("shl-local").checked,mode=local?"local":"course",passcode=local?$("shl-passcode").value:"";
+ const local=$("shl-local").checked,mode=local?(isLocalSite?"local":"hosted"):"course",passcode=local?$("shl-passcode").value:"";
  if(local&&passcode.length<6){shlMessage="passcodeError";renderSHL();return;}
  const snapshot=preparedDocument,sequence=sessionSequence;
  try{verifyDocument(snapshot.bundle,sharingMode,current.patient);documentFilename(snapshot.bundle,"json");}catch{shareMessage="identityError";preparedDocument=null;renderSharing();return;}
@@ -354,15 +360,18 @@ $("create-shl").addEventListener("click",async()=>{
  shlBusy=true;shlResult=null;shlMessage="";renderSHL();
  try{
   if(local){
-    const u=new URL(location.origin);
-    if(!["localhost","127.0.0.1","[::1]"].includes(u.hostname))throw Error("localOnly");
-    const response=await fetch(location.origin+"/api/shl/health",{cache:"no-store",credentials:"omit",redirect:"error"});
-    if(!response.ok||(await response.json()).mode!=="mamasure-local-demo")throw Error("localUnavailable");
+    const base=isLocalSite?location.origin:hostedOrigin;
+    if(!base)throw Error("protectedUnavailable");
+    const response=await fetch(base+"/api/shl/health",{cache:"no-store",credentials:"omit",redirect:"error"});
+    if(!response.ok)throw Error("protectedUnavailable");
+    const health=await response.json();
+    if(health.mode!==(isLocalSite?"mamasure-local-demo":"mamasure-hosted-demo")||!health.passcode||!health.expires||!health.revoke)throw Error("protectedUnavailable");
   }
-  const result=await createSharedLink(serialized,{mode,api:local?location.origin+"/api/shl":COURSE_API,viewer:local?location.origin+"/receiver.html?lang="+lang:COURSE_VIEWER,
+  const base=isLocalSite?location.origin:hostedOrigin;
+  const result=await createSharedLink(serialized,{mode,api:local?base+"/api/shl":COURSE_API,viewer:local?new URL("./receiver.html?lang="+lang,location.href).href:COURSE_VIEWER,
     ttlSeconds:Number($("shl-ttl").value),passcode,confirmed:true,label});
   // Clear stale results; never present a link as belonging to a newer document.
-  if(sequence!==sessionSequence){if(result.mode==="local")try{await revokeSharedLink(result);}catch{}return;}
+  if(sequence!==sessionSequence){if(result.mode!=="course")try{await revokeSharedLink(result);}catch{}return;}
   const row={...result,label,createdAt:new Date().toISOString(),revoked:false};linkHistory.push(row);
   if(preparedDocument===snapshot){shlResult=row;shlMessage=local?"shlReady":"courseReady";$("shl-passcode").value="";$("shl-consent").checked=false;}
  }catch{if(sequence===sessionSequence&&preparedDocument===snapshot)shlMessage="shlError";}

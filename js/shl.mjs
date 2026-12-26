@@ -59,32 +59,34 @@ async function checked(response){if(!response.ok)throw Error("requestFailed");re
 const req=(fetcher,url,options)=>fetcher(url,{...options,cache:"no-store",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer"});
 export async function createSharedLink(snapshot,{mode="local",api,viewer,ttlSeconds=3600,passcode="",confirmed=false,label="MamaSure fictional demonstration",fetcher=fetch}={}){
  if(!confirmed)throw Error("confirmationRequired");
- if(mode!=="local"&&mode!=="course")throw Error("invalidMode");
+ if(!["local","hosted","course"].includes(mode))throw Error("invalidMode");
  if(mode==="course"&&(api!==COURSE_API||viewer!==COURSE_VIEWER||passcode))throw Error("unsupportedCourseControls");
  const endpoint=new URL(api);
  if(mode==="local"&&!loopback(endpoint))throw Error("localOnly");
- if(mode==="local"&&(!Number.isInteger(ttlSeconds)||ttlSeconds<60||ttlSeconds>86400||typeof passcode!=="string"||passcode.length>64||(passcode&&passcode.length<6)))throw Error("invalidControls");
+ if(mode==="hosted"&&(endpoint.protocol!=="https:"||endpoint.pathname!=="/api/shl"||endpoint.username||endpoint.password||endpoint.search||endpoint.hash))throw Error("invalidHostedEndpoint");
+ const protectedMode=mode!=="course";
+ if(protectedMode&&(!Number.isInteger(ttlSeconds)||ttlSeconds<60||ttlSeconds>86400||typeof passcode!=="string"||passcode.length>64||passcode.length<6))throw Error("invalidControls");
  const {key,jwe}=await encryptSnapshot(snapshot);
- const created=await checked(await req(fetcher,api,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(mode==="local"?{ttlSeconds,passcode}: {})}));
+ const created=await checked(await req(fetcher,api,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(protectedMode?{ttlSeconds,passcode}: {})}));
  const data=await created.json();
  if(typeof data.id!=="string"||!/^[A-Za-z0-9_-]{16,100}$/.test(data.id)||typeof data.managementToken!=="string"||!data.managementToken.length)throw Error("invalidServerResponse");
  const url=api+"/"+encodeURIComponent(data.id);
  const local=mode==="local";
- if(local&&(!Number.isSafeInteger(data.exp)||data.exp<=Math.floor(Date.now()/1000)||data.passcodeRequired!==Boolean(passcode)))throw Error("invalidServerControls");
- const link=encodeLink({url,key,label,...(local?{exp:data.exp,...(passcode?{flag:"P"}:{})}:{})},local);
+ if(protectedMode&&(!Number.isSafeInteger(data.exp)||data.exp<=Math.floor(Date.now()/1000)||data.passcodeRequired!==Boolean(passcode)))throw Error("invalidServerControls");
+ const link=encodeLink({url,key,label,...(protectedMode?{exp:data.exp,...(passcode?{flag:"P"}:{})}:{})},local);
  // Do not send the key, plaintext, recipient, or link in management/upload requests.
  await checked(await req(fetcher,url+"/file",{method:"POST",headers:{"content-type":CONTENT_TYPE,authorization:"Bearer "+data.managementToken},body:jwe}));
- return {mode,link,viewerUrl:viewer+"#"+link,manifestUrl:url,...(local?{expires:data.exp,passcodeRequired:Boolean(passcode),managementToken:data.managementToken}:{})};
+ return {mode,link,viewerUrl:viewer+"#"+link,manifestUrl:url,...(protectedMode?{expires:data.exp,passcodeRequired:Boolean(passcode),managementToken:data.managementToken}:{})};
 }
 export async function revokeSharedLink(result,fetcher=fetch){
- if(result?.mode!=="local"||!result.managementToken)throw Error("unsupportedRevocation");
+ if(!["local","hosted"].includes(result?.mode)||!result.managementToken)throw Error("unsupportedRevocation");
  await checked(await req(fetcher,result.manifestUrl,{method:"DELETE",headers:{authorization:"Bearer "+result.managementToken}}));
 }
-export async function receiveLocalLink(link,{recipient,passcode="",origin,fetcher=fetch}={}){
+export async function receiveLocalLink(link,{recipient,passcode="",origin,hostedOrigin="",fetcher=fetch}={}){
  if(typeof recipient!=="string"||!recipient.trim()||recipient.length>120)throw Error("recipientRequired");
  const payload=decodeLink(link,true),u=validUrl(payload.url,true);
  // A dedicated localhost-only receiver cannot be used as an arbitrary network proxy.
- if(!loopback(u)||u.origin!==origin||!/^\/api\/shl\/[A-Za-z0-9_-]{43}$/.test(u.pathname)||u.search||payload.flag?.includes("U"))throw Error("notLocalLink");
+ if(!((loopback(u)&&u.origin===origin)||(u.protocol==="https:"&&hostedOrigin&&u.origin===hostedOrigin))||!/^\/api\/shl\/[A-Za-z0-9_-]{43}$/.test(u.pathname)||u.search||payload.flag?.includes("U"))throw Error("notLocalLink");
  const response=await req(fetcher,payload.url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({recipient,...(payload.flag?.includes("P")?{passcode}:{})})});
  if(response.status===401){const body=await response.json();const e=Error("incorrectPasscode");e.remainingAttempts=body.remainingAttempts;throw e;}
  if(response.status===404)throw Error("inactiveLink");

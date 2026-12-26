@@ -46,7 +46,7 @@ export function createDemoServer({clock=()=>Date.now()}={}){
     if(links.size>=50)return json(res,429,{error:"demo limit"});
     const input=JSON.parse(await body(req,4096));
     const ttl=input.ttlSeconds,pass=input.passcode;
-    if(!Number.isInteger(ttl)||ttl<60||ttl>86400||typeof pass!=="string"||pass.length>64||(pass&&pass.length<6))return json(res,400,{error:"invalid controls"});
+    if(!Number.isInteger(ttl)||ttl<60||ttl>86400||typeof pass!=="string"||pass.length>64||pass.length<6)return json(res,400,{error:"invalid controls"});
     purge();if(links.size>=50)return json(res,429,{error:"demo limit"});
     const id=token(),managementToken=token(),salt=randomBytes(16),expires=Math.floor(clock()/1000)+ttl;
     links.set(id,{managementHash:hash(managementToken),expires,salt,passHash:pass?scryptSync(pass,salt,32):null,remainingAttempts:5,jwe:null});
